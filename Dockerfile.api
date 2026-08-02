@@ -1,0 +1,64 @@
+# syntax=docker/dockerfile:1.6
+# Multi-stage Dockerfile for the Go REST API (cmd/api).
+#
+# Stage 1 — builder: pulls the Go toolchain, builds a static binary
+# stripped of debug symbols.  The module path mirrors the in-repo layout
+# so `go build` does not need GOPATH gymnastics.
+#
+# Stage 2 — runtime: a minimal distroless image so the binary has no
+# libc surprises in hospital test environments.  We add a non-root user
+# (uid 65532) and a writable shared volume for `runs/`.
+
+ARG GO_VERSION=1.23
+
+# ---- builder ------------------------------------------------------------
+FROM golang:${GO_VERSION}-bookworm AS builder
+
+WORKDIR /src
+
+# Cache module downloads separately from source so a code-only edit does
+# not re-fetch every dependency.
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
+
+COPY cmd ./cmd
+COPY internal ./internal
+
+# Static binary so the distroless runtime needs no glibc.
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    --mount=type=cache,target=/go/pkg/mod \
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    go build -trimpath -ldflags="-s -w" -o /out/kco-api ./cmd/api
+
+# ---- runtime ------------------------------------------------------------
+FROM gcr.io/distroless/static-debian12:nonroot AS runtime
+
+LABEL org.opencontainers.image.title="kco-api" \
+      org.opencontainers.image.description="绩效月结到数编排助手 REST API" \
+      org.opencontainers.image.source="https://github.com/local/kpi-collect-order" \
+      org.opencontainers.image.licenses="MIT"
+
+# Shared volume: both api and worker mount this to share keep_discard.log
+# and dry-run patches.  The distroless image keeps it owned by nonroot.
+WORKDIR /app
+RUN mkdir -p /app/runs && chown -R 65532:65532 /app
+VOLUME ["/app/runs"]
+
+COPY --from=builder /out/kco-api /app/kco-api
+
+USER 65532:65532
+
+ENV KCO_API_HOST=0.0.0.0 \
+    KCO_API_PORT=8080 \
+    KCO_RUNS_DIR=/app/runs \
+    KCO_WORKER_BINARY=python \
+    KCO_WORKER_MODULE=worker.cli \
+    KCO_MOCK_MODE=false
+
+EXPOSE 8080
+
+# Distroless has no shell, so we run the binary directly.  HEALTHCHECK
+# is declared in docker-compose.yml via curl against /health (we use a
+# tiny curl image or a docker-compose healthcheck probe).
+ENTRYPOINT ["/app/kco-api"]

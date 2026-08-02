@@ -1,0 +1,104 @@
+# docker-compose.yml — hospital test environment stack.
+#
+# Services:
+#
+#   api      — Go REST API (kco-api image built from Dockerfile.api).
+#              Listens on :8080 and exec's into the worker image on
+#              demand to run trials.
+#   worker   — Python worker image (kco-worker from Dockerfile.worker).
+#              Disabled by default; enable with `--profile worker`.
+#   web      — Vite-built React SPA, served by nginx on :5173 (proxies
+#              /v1 to api:8080).  Disabled by default; enable with
+#              `--profile web` for browser-driven QA.
+#
+# Volumes:
+#
+#   runs     — shared keep_discard.log, dry-run patches and gate state.
+#              Both api and worker mount this so the in-process worker
+#              exec finds the same artifacts the Go layer wrote.
+#
+# Healthchecks:
+#
+#   api    uses `wget` against /health and /ready; worker has no
+#   long-running process so we declare no healthcheck for it.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: kpi-collect-order/api:phase4-t12
+    container_name: kco-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      KCO_API_HOST: "0.0.0.0"
+      KCO_API_PORT: "8080"
+      KCO_RUNS_DIR: "/app/runs"
+      KCO_WORKER_BINARY: "python"
+      KCO_WORKER_MODULE: "worker.cli"
+      # Hospital real values should be injected via .env or a secrets
+      # manager; the placeholders below keep the stack startable in
+      # test mode (mock=true) so the demo path is reproducible.
+      KCO_SCHEDULER_TARGET: "${KCO_SCHEDULER_TARGET:-airflow}"
+      KCO_SCHEDULER_BASE_URL: "${KCO_SCHEDULER_BASE_URL:-http://airflow.internal:8080}"
+      KCO_SCHEDULER_AUTH_TOKEN: "${KCO_SCHEDULER_AUTH_TOKEN:-replace-me-with-issued-token}"
+      KCO_FAILURE_WEBHOOK_URL: "${KCO_FAILURE_WEBHOOK_URL:-http://esb.internal/webhooks/scheduler-failed}"
+      KCO_FAILURE_WEBHOOK_SECRET: "${KCO_FAILURE_WEBHOOK_SECRET:-replace-me-with-issued-secret}"
+      KCO_WECOM_WEBHOOK_URL: "${KCO_WECOM_WEBHOOK_URL:-}"
+      KCO_WECOM_WEBHOOK_KEY: "${KCO_WECOM_WEBHOOK_KEY:-replace-me-with-issued-key}"
+      KCO_OA_ATTACH_TEMPLATE_URL: "${KCO_OA_ATTACH_TEMPLATE_URL:-http://oa.internal/templates/kpi-dryrun.html}"
+      KCO_API_KEY_STATISTICIAN: "${KCO_API_KEY_STATISTICIAN:-replace-me-with-issued-key}"
+      KCO_API_KEY_OPS: "${KCO_API_KEY_OPS:-replace-me-with-issued-key}"
+      KCO_MOCK_MODE: "${KCO_MOCK_MODE:-true}"
+      KCO_LOG_LEVEL: "${KCO_LOG_LEVEL:-info}"
+    volumes:
+      - runs:/app/runs
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - "wget -qO- http://127.0.0.1:8080/health >/dev/null 2>&1 || exit 1"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
+    depends_on: []
+
+  worker:
+    profiles: ["worker", "all"]
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    image: kpi-collect-order/worker:phase4-t12
+    container_name: kco-worker
+    restart: unless-stopped
+    # Worker is exec-only in the default stack.  When this profile is
+    # enabled we keep it alive with `tail -f /dev/null` so the api
+    # service can exec into it.
+    entrypoint: ["python"]
+    command: ["-c", "import time, os; os.makedirs('/app/runs', exist_ok=True); [time.sleep(3600) for _ in iter(int, 1)]"]
+    environment:
+      PYTHONPATH: "/app"
+      RUNS_DIR: "/app/runs"
+      KCO_MOCK_MODE: "${KCO_MOCK_MODE:-true}"
+    volumes:
+      - runs:/app/runs
+
+  web:
+    profiles: ["web", "all"]
+    build:
+      context: ./web
+      dockerfile: Dockerfile.web
+    image: kpi-collect-order/web:phase4-t12
+    container_name: kco-web
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  runs:
+    name: kpi-collect-order-runs

@@ -1,0 +1,1 @@
+"""kpi-collect-order Python worker package."""

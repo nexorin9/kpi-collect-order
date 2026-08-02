@@ -1,0 +1,65 @@
+# 绩效月结到数编排助手 — Runtime configuration template
+# Loaded by worker/cli.py at startup. The Go API reads the same values from KCO_* env vars.
+# Copy to config.yaml and edit for a hospital test environment.
+
+# Trial budget in seconds. 30s matches the MVP acceptance story.
+time_budget:
+  default_seconds: 30
+  max_seconds: 60
+
+# Candidate enumeration limits (anti-blast-radius).
+max_candidates:
+  default: 32
+  max: 128
+
+# Any enabled violation fast-fails the candidate before later nodes are scanned.
+hard_constraints:
+  unready_read: true
+  cycle: true
+  missing_node: true
+
+# Directory shared by worker and Go API for keep/discard logs and trial state.
+shared_volume:
+  runs_dir: ./runs
+  trial_subdir_pattern: "2006-01-02T15-04-05.000"
+
+scheduler:
+  target: airflow
+  base_url: http://airflow.internal:8080
+  airflow_dry_run_endpoint: /api/v1/dag_runs
+  airflow_status_endpoint: /api/v1/dag_runs/{dag_id}
+
+notification:
+  wecom_webhook_url: https://qyapi.weixin.qq.com/cgi-bin/webhook/send
+  wecom_webhook_key: replace-me-with-issued-key
+  oa_attach_template_url: http://oa.internal/templates/kpi-dryrun.html
+  oa_formats: [html, markdown]
+
+# State machine: draft -> statistician_signed -> ops_signed -> approved.
+promote_gate:
+  required_signers: [statistician, ops]
+  plan_hash_algorithm: SHA256
+  ttl_hours: 24
+
+logging:
+  format: json_lines
+  level: INFO
+  required_fields:
+    - ts
+    - level
+    - trial_id
+    - round
+    - component
+    - event
+    - payload
+
+auth:
+  type: api_key
+  header: X-KCO-API-Key
+  # Leave keys empty in local test mode. Production mode requires all three.
+  api_key: ""
+  statistician_api_key: ""
+  ops_api_key: ""
+
+# Keep this true for local/mock operation. Set false only with all keys above.
+mock_mode: true

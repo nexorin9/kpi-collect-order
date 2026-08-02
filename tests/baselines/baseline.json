@@ -1,0 +1,27 @@
+{
+  "schema": "kpi-collect-order.baseline/v1",
+  "seed": 1262691788,
+  "trial_id": "scenario-e-baseline",
+  "candidates_evaluated": 12,
+  "kept_candidates": 12,
+  "discarded_candidates": 0,
+  "max_unready_reads": 0,
+  "punctuality_average": 0.9,
+  "scan_ratio_average": 0.05714285714285715,
+  "score_average": 0.43285714285714286,
+  "best_candidate": {
+    "candidate_id": "e-NODE_LOAD_OP_CHARGE",
+    "target_node": "NODE_LOAD_OP_CHARGE",
+    "key": "wait_seconds",
+    "value": 10.0
+  },
+  "best_plan_hash": "c450cae29f3f735c7cc8bd3f65082fa2880c86fe983b205ec31ea0c98a62a63b",
+  "metric_keys": [
+    "kept_candidates",
+    "punctuality_average",
+    "scan_ratio_average",
+    "score_average"
+  ],
+  "tolerance_pct": 5.0,
+  "notes": "Baseline established on the deterministic seed_replay.py corpus (12 nodes, 5 sources, 3 windows, 1050 events). The same scenario_e run must reproduce these metrics within 5% deviation; the best_plan_hash must match exactly because plan_hash is deterministic."
+}

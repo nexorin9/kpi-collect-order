@@ -1,0 +1,73 @@
+# syntax=docker/dockerfile:1.6
+# Multi-stage Dockerfile for the Python worker (worker.cli).
+#
+# Stage 1 — builder: a slim Python image with build-essential for any
+# C-extension deps (pandas / pyarrow).  Installs into a virtualenv we
+# then COPY into the runtime layer so the runtime image stays minimal.
+#
+# Stage 2 — runtime: a slim Python image with the venv copied in.  The
+# Go API container invokes this worker via `python -m worker.cli` over
+# the shared `runs/` volume.
+#
+# The worker image is built but not run as a long-lived service in the
+# default compose stack — the Go API exec's into it on demand.  The
+# compose file does provide an opt-in `worker` profile that keeps it
+# alive for batched trials.
+
+ARG PYTHON_VERSION=3.11
+
+# ---- builder ------------------------------------------------------------
+FROM python:${PYTHON_VERSION}-slim-bookworm AS builder
+
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /build
+
+# Build deps for pandas / pyarrow wheels.  Slim alone is enough on most
+# wheels but we keep build-essential available for any oddball.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY worker/requirements.txt /build/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m venv /opt/venv \
+ && /opt/venv/bin/pip install --upgrade pip \
+ && /opt/venv/bin/pip install -r /build/requirements.txt
+
+COPY worker /build/worker
+
+# ---- runtime ------------------------------------------------------------
+FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
+
+LABEL org.opencontainers.image.title="kco-worker" \
+      org.opencontainers.image.description="绩效月结到数编排助手 Python worker" \
+      org.opencontainers.image.source="https://github.com/local/kpi-collect-order" \
+      org.opencontainers.image.licenses="MIT"
+
+# The Go API exec's into this image with `python -m worker.cli`.  We do
+# not start a long-running process; ENTRYPOINT is `python` and the
+# Compose file passes the module + args via `command:`.
+WORKDIR /app
+
+# Copy venv and worker package from the builder.
+COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /build/worker /app/worker
+
+# Shared volume for keep_discard.log / dry-run patches.
+RUN mkdir -p /app/runs && chown -R 65532:65532 /app
+VOLUME ["/app/runs"]
+
+# distroless Python is not used because structlog + pandas expect glibc.
+USER 65532:65532
+
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONPATH=/app \
+    PYTHONUNBUFFERED=1 \
+    RUNS_DIR=/app/runs \
+    KCO_MOCK_MODE=false
+
+# Compose uses command: ["python", "-m", "worker.cli", "run-trial", ...]
+ENTRYPOINT ["python"]

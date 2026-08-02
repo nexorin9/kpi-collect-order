@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/api/client.ts","./src/api/types.ts","./src/components/stateviews.tsx","./src/components/virtualloglist.tsx","./src/lib/format.ts","./src/pages/promote.tsx","./src/pages/trialdetail.tsx","./src/pages/triallist.tsx"],"version":"5.9.3"}

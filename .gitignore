@@ -1,0 +1,52 @@
+# Secrets & local config
+.env
+.env.*
+!.env.example
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / Web
+node_modules/
+.next/
+.nuxt/
+coverage/
+.cache/
+
+# Go
+target/
+
+# Data & runtime artifacts
+data/
+logs/
+runs/*.log
+runs/*.tmp
+tmp/
+temp/
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Round metadata (must NOT enter project)
+score.json
+
+# Keep required assets tracked
+!qrcode.jpg

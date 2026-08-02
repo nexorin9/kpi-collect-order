@@ -1,0 +1,203 @@
+{
+  "nodes": [
+    {
+      "node_id": "NODE_LOAD_OP_CHARGE",
+      "depends_on": [
+        "NODE_LOAD_SOURCES"
+      ],
+      "wait_seconds": 0.0,
+      "metadata": {
+        "source": "SOURCE_OP_CHARGE"
+      }
+    },
+    {
+      "node_id": "NODE_LOAD_OP_DISPENSE",
+      "depends_on": [
+        "NODE_LOAD_SOURCES"
+      ],
+      "wait_seconds": 0.0,
+      "metadata": {
+        "source": "SOURCE_OP_DISPENSE"
+      }
+    },
+    {
+      "node_id": "NODE_LOAD_LAB_RESULT",
+      "depends_on": [
+        "NODE_LOAD_SOURCES"
+      ],
+      "wait_seconds": 0.0,
+      "metadata": {
+        "source": "SOURCE_LAB_RESULT"
+      }
+    },
+    {
+      "node_id": "NODE_LOAD_IM_REPORT",
+      "depends_on": [
+        "NODE_LOAD_SOURCES"
+      ],
+      "wait_seconds": 0.0,
+      "metadata": {
+        "source": "SOURCE_IM_REPORT"
+      }
+    },
+    {
+      "node_id": "NODE_LOAD_NURSE_RECORD",
+      "depends_on": [
+        "NODE_LOAD_SOURCES"
+      ],
+      "wait_seconds": 0.0,
+      "metadata": {
+        "source": "SOURCE_NURSE_RECORD"
+      }
+    },
+    {
+      "node_id": "NODE_AGG_DAILY_KPI",
+      "depends_on": [
+        "NODE_LOAD_OP_CHARGE",
+        "NODE_LOAD_OP_DISPENSE",
+        "NODE_LOAD_NURSE_RECORD"
+      ],
+      "wait_seconds": 30.0,
+      "metadata": {
+        "source": null
+      }
+    },
+    {
+      "node_id": "NODE_AGG_DEPT_KPI",
+      "depends_on": [
+        "NODE_AGG_DAILY_KPI"
+      ],
+      "wait_seconds": 15.0,
+      "metadata": {
+        "source": null
+      }
+    },
+    {
+      "node_id": "NODE_AGG_OUTPATIENT_KPI",
+      "depends_on": [
+        "NODE_AGG_DAILY_KPI",
+        "NODE_LOAD_LAB_RESULT"
+      ],
+      "wait_seconds": 20.0,
+      "metadata": {
+        "source": null
+      }
+    },
+    {
+      "node_id": "NODE_AGG_INPATIENT_KPI",
+      "depends_on": [
+        "NODE_AGG_DAILY_KPI",
+        "NODE_LOAD_NURSE_RECORD",
+        "NODE_LOAD_IM_REPORT"
+      ],
+      "wait_seconds": 25.0,
+      "metadata": {
+        "source": null
+      }
+    },
+    {
+      "node_id": "NODE_WRITE_MONTHLY_CLOSE",
+      "depends_on": [
+        "NODE_AGG_DEPT_KPI",
+        "NODE_AGG_OUTPATIENT_KPI",
+        "NODE_AGG_INPATIENT_KPI"
+      ],
+      "wait_seconds": 0.0,
+      "metadata": {
+        "source": null
+      }
+    },
+    {
+      "node_id": "NODE_NOTIFY_REPORT",
+      "depends_on": [
+        "NODE_WRITE_MONTHLY_CLOSE"
+      ],
+      "wait_seconds": 0.0,
+      "metadata": {
+        "source": null
+      }
+    },
+    {
+      "node_id": "NODE_LOAD_SOURCES",
+      "depends_on": [],
+      "wait_seconds": 0.0,
+      "metadata": {
+        "source": null
+      }
+    }
+  ],
+  "edges": [
+    {
+      "upstream": "NODE_LOAD_SOURCES",
+      "downstream": "NODE_LOAD_OP_CHARGE"
+    },
+    {
+      "upstream": "NODE_LOAD_SOURCES",
+      "downstream": "NODE_LOAD_OP_DISPENSE"
+    },
+    {
+      "upstream": "NODE_LOAD_SOURCES",
+      "downstream": "NODE_LOAD_LAB_RESULT"
+    },
+    {
+      "upstream": "NODE_LOAD_SOURCES",
+      "downstream": "NODE_LOAD_IM_REPORT"
+    },
+    {
+      "upstream": "NODE_LOAD_SOURCES",
+      "downstream": "NODE_LOAD_NURSE_RECORD"
+    },
+    {
+      "upstream": "NODE_LOAD_OP_CHARGE",
+      "downstream": "NODE_AGG_DAILY_KPI"
+    },
+    {
+      "upstream": "NODE_LOAD_OP_DISPENSE",
+      "downstream": "NODE_AGG_DAILY_KPI"
+    },
+    {
+      "upstream": "NODE_LOAD_NURSE_RECORD",
+      "downstream": "NODE_AGG_DAILY_KPI"
+    },
+    {
+      "upstream": "NODE_AGG_DAILY_KPI",
+      "downstream": "NODE_AGG_DEPT_KPI"
+    },
+    {
+      "upstream": "NODE_AGG_DAILY_KPI",
+      "downstream": "NODE_AGG_OUTPATIENT_KPI"
+    },
+    {
+      "upstream": "NODE_LOAD_LAB_RESULT",
+      "downstream": "NODE_AGG_OUTPATIENT_KPI"
+    },
+    {
+      "upstream": "NODE_AGG_DAILY_KPI",
+      "downstream": "NODE_AGG_INPATIENT_KPI"
+    },
+    {
+      "upstream": "NODE_LOAD_NURSE_RECORD",
+      "downstream": "NODE_AGG_INPATIENT_KPI"
+    },
+    {
+      "upstream": "NODE_LOAD_IM_REPORT",
+      "downstream": "NODE_AGG_INPATIENT_KPI"
+    },
+    {
+      "upstream": "NODE_AGG_DEPT_KPI",
+      "downstream": "NODE_WRITE_MONTHLY_CLOSE"
+    },
+    {
+      "upstream": "NODE_AGG_OUTPATIENT_KPI",
+      "downstream": "NODE_WRITE_MONTHLY_CLOSE"
+    },
+    {
+      "upstream": "NODE_AGG_INPATIENT_KPI",
+      "downstream": "NODE_WRITE_MONTHLY_CLOSE"
+    },
+    {
+      "upstream": "NODE_WRITE_MONTHLY_CLOSE",
+      "downstream": "NODE_NOTIFY_REPORT"
+    }
+  ]
+}
